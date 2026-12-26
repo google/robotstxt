@@ -71,6 +71,22 @@ class RobotsMatchStrategy {
   static bool Matches(absl::string_view path, absl::string_view pattern);
 };
 
+// Return the unreserved ASCII character at an escape, or zero if the
+// original bytes must be matched literally (RFC 9309, section 2.2.2).
+static char UnreservedEscape(absl::string_view path, size_t pos) {
+  if (path[pos] != '%' || path.size() - pos < 3 ||
+      !absl::ascii_isxdigit(path[pos + 1]) ||
+      !absl::ascii_isxdigit(path[pos + 2])) {
+    return 0;
+  }
+  int c;
+  if (!absl::SimpleHexAtoi(path.substr(pos + 1, 2), &c)) return 0;
+  if (absl::ascii_isalnum(c) || c == '-' || c == '.' || c == '_' || c == '~') {
+    return static_cast<char>(c);
+  }
+  return 0;
+}
+
 // Returns true if URI path matches the specified pattern. Pattern is anchored
 // at the beginning of path. '$' is special only at the end of pattern.
 //
@@ -97,16 +113,28 @@ class RobotsMatchStrategy {
       return (pos[numpos - 1] == pathlen);
     }
     if (*pat == '*') {
-      numpos = pathlen - pos[0] + 1;
-      for (int i = 1; i < numpos; i++) {
-        pos[i] = pos[i-1] + 1;
+      // A wildcard cannot end inside a decoded character.
+      numpos = 1;
+      for (size_t i = pos[0]; i < pathlen;) {
+        i += UnreservedEscape(path, i) ? 3 : 1;
+        pos[numpos++] = i;
       }
     } else {
       // Includes '$' when not at end of pattern.
       int newnumpos = 0;
       for (int i = 0; i < numpos; i++) {
-        if (pos[i] < pathlen && path[pos[i]] == *pat) {
-          pos[newnumpos++] = pos[i] + 1;
+        const size_t offset = pos[i];
+        if (offset == pathlen) continue;
+        const char decoded = UnreservedEscape(path, offset);
+        if (!decoded) {
+          if (path[offset] == *pat) pos[newnumpos++] = offset + 1;
+        } else if (decoded == *pat) {
+          pos[newnumpos++] = offset + 3;
+        } else if (*pat == '%' &&
+                   pattern.substr(pat - pattern.begin(), 3) ==
+                       path.substr(offset, 3)) {
+          // Preserve literal rules that spell out the complete escape.
+          pos[newnumpos++] = offset + 1;
         }
       }
       numpos = newnumpos;
@@ -537,8 +565,8 @@ void RobotsMatcher::InitUserAgentsAndPath(
 bool RobotsMatcher::AllowedByRobots(absl::string_view robots_body,
                                     const std::vector<std::string>* user_agents,
                                     const std::string& url) {
-  // The url is not normalized (escaped, percent encoded) here because the user
-  // is asked to provide it in escaped form already.
+  // The matcher handles unreserved escapes. Other octets must already be
+  // encoded by the caller.
   std::string path = GetPathParamsQuery(url);
   InitUserAgentsAndPath(user_agents, path.c_str());
   ParseRobotsTxt(robots_body, this);
