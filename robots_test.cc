@@ -443,6 +443,36 @@ TEST(RobotsUnittest, ID_Encoding) {
     EXPECT_TRUE(IsUserAgentAllowed(robotstxt, "FooBot",
                                    "http://foo.bar/foo/bar/%62%61%7A"));
   }
+  // RFC 9309, Figure 4: unreserved escapes in the URL match literal rules.
+  {
+    const absl::string_view robotstxt =
+        "User-agent: *\n"
+        "Disallow: /foo/bar/baz\n"
+        "Disallow: /private\n"
+        "Allow: /private/Az-._~?x=0$\n";
+    EXPECT_FALSE(IsUserAgentAllowed(robotstxt, "FooBot",
+                                    "http://foo.bar/foo/bar/%62%61%7A"));
+    EXPECT_FALSE(
+        IsUserAgentAllowed(robotstxt, "FooBot", "http://foo.bar/%70rivate"));
+    EXPECT_TRUE(IsUserAgentAllowed(
+        robotstxt, "FooBot", "http://foo.bar/private/%41%7a%2D%2E%5F%7E?x=%30"));
+    EXPECT_TRUE(IsUserAgentAllowed(robotstxt, "FooBot",
+                                   "http://foo.bar/foo%2Fbar/baz"));
+    EXPECT_TRUE(IsUserAgentAllowed(robotstxt, "FooBot",
+                                   "http://foo.bar/%2570rivate"));
+  }
+  {
+    const absl::string_view robotstxt =
+        "User-agent: *\n"
+        "Disallow: /%\n"
+        "Disallow: /*62$\n"
+        "Disallow: /*az$\n";
+    EXPECT_TRUE(IsUserAgentAllowed(robotstxt, "FooBot", "http://foo.bar/%62"));
+    EXPECT_FALSE(IsUserAgentAllowed(robotstxt, "FooBot", "http://foo.bar/%6"));
+    EXPECT_FALSE(IsUserAgentAllowed(robotstxt, "FooBot", "http://foo.bar/%GG"));
+    EXPECT_FALSE(
+        IsUserAgentAllowed(robotstxt, "FooBot", "http://foo.bar/b%61%7a"));
+  }
 }
 
 // The REP RFC defines the following characters that have special meaning in

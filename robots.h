@@ -150,13 +150,15 @@ class RobotsMatcher : protected RobotsParseHandler {
   static bool IsValidUserAgentToObey(absl::string_view user_agent);
 
   // Returns true iff 'url' is allowed to be fetched by any member of the
-  // "user_agents" vector. 'url' must be %-encoded according to RFC3986.
+  // "user_agents" vector. 'url' must be %-encoded according to RFC3986;
+  // percent-encoded unreserved characters are normalized before matching.
   bool AllowedByRobots(absl::string_view robots_body,
                        const std::vector<std::string>* user_agents,
                        const std::string& url);
 
   // Do robots check for 'url' when there is only one user agent. 'url' must
-  // be %-encoded according to RFC3986.
+  // be %-encoded according to RFC3986; percent-encoded unreserved characters
+  // are normalized before matching.
   bool OneAgentAllowedByRobots(absl::string_view robots_txt,
                                const std::string& user_agent,
                                const std::string& url);
