@@ -224,23 +224,25 @@ static bool KeyIsUserAgent(absl::string_view key, bool* is_acceptable_typo) {
   return (absl::StartsWithIgnoreCase(key, "user-agent") || *is_acceptable_typo);
 }
 
+// The rule name must match exactly so that unknown rules such as
+// "DisallowAITraining" are not treated as "Disallow" (RFC 9309, section 2.2.4).
 static bool KeyIsAllow(absl::string_view key, bool* is_acceptable_typo) {
   // We don't support typos for the "allow" key.
   *is_acceptable_typo = false;
-  return absl::StartsWithIgnoreCase(key, "allow");
+  return absl::EqualsIgnoreCase(key, "allow");
 }
 
 static bool KeyIsDisallow(absl::string_view key, bool* is_acceptable_typo) {
   if (kAllowFrequentTypos) {
-    *is_acceptable_typo = (absl::StartsWithIgnoreCase(key, "dissallow") ||
-                           absl::StartsWithIgnoreCase(key, "dissalow") ||
-                           absl::StartsWithIgnoreCase(key, "disalow") ||
-                           absl::StartsWithIgnoreCase(key, "diasllow") ||
-                           absl::StartsWithIgnoreCase(key, "disallaw"));
+    *is_acceptable_typo = (absl::EqualsIgnoreCase(key, "dissallow") ||
+                           absl::EqualsIgnoreCase(key, "dissalow") ||
+                           absl::EqualsIgnoreCase(key, "disalow") ||
+                           absl::EqualsIgnoreCase(key, "diasllow") ||
+                           absl::EqualsIgnoreCase(key, "disallaw"));
   } else {
     *is_acceptable_typo = false;
   }
-  return (absl::StartsWithIgnoreCase(key, "disallow") || *is_acceptable_typo);
+  return (absl::EqualsIgnoreCase(key, "disallow") || *is_acceptable_typo);
 }
 
 static bool KeyIsSitemap(absl::string_view key, bool* is_acceptable_typo) {
