@@ -149,6 +149,36 @@ TEST(RobotsUnittest, ID_LineSyntax_Groups_OtherRules) {
   }
 }
 
+// A rule name must match exactly. Unknown rules that merely start with "allow"
+// or "disallow" (e.g. "DisallowAITraining") must not interfere with the
+// explicitly defined rules. See REP RFC section "Access Method".
+// https://www.rfc-editor.org/rfc/rfc9309.html#section-2.2.4
+TEST(RobotsUnittest, ID_LineSyntax_UnknownRuleWithKnownPrefix) {
+  const std::string url = "http://foo.bar/page";
+  // An unknown rule does not block crawling.
+  {
+    const absl::string_view robotstxt =
+        "User-agent: FooBot\n"
+        "DisallowAITraining: /\n";
+    EXPECT_TRUE(IsUserAgentAllowed(robotstxt, "FooBot", url));
+  }
+  // An unknown rule does not override an explicit Disallow.
+  {
+    const absl::string_view robotstxt =
+        "User-agent: FooBot\n"
+        "Disallow: /\n"
+        "AllowAITraining: /\n";
+    EXPECT_FALSE(IsUserAgentAllowed(robotstxt, "FooBot", url));
+  }
+  // Frequent typos of "disallow" are still accepted.
+  {
+    const absl::string_view robotstxt =
+        "User-agent: FooBot\n"
+        "Disalow: /\n";
+    EXPECT_FALSE(IsUserAgentAllowed(robotstxt, "FooBot", url));
+  }
+}
+
 // REP lines are case insensitive. See REP RFC section "Protocol Definition".
 // https://www.rfc-editor.org/rfc/rfc9309.html#section-2.1
 TEST(RobotsUnittest, ID_REPLineNamesCaseInsensitive) {
